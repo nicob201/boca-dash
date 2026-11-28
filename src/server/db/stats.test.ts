@@ -64,6 +64,17 @@ describe('getLeaders', () => {
   });
 });
 
+describe('getLeaders ties', () => {
+  it('sorts tied players alphabetically in Spanish, the same on any database', async () => {
+    const goal = (player: string) => ({ events: [{ type: 1, team: 1, time: "10'", texts: [player] }] });
+    await insertMatch(db, {
+      id: 'z1', competition: 'Liga Profesional Argentina', round: 'Clausura, Fecha 2', startsAt: '2026-09-01T20:00Z',
+      status: 'finished', home: 2, away: 0, events: [{ name: '', is_penalties_stage: false, rows: [goal('Zeballos'), goal('Ángel Romero')] }],
+    });
+    expect((await getLeaders(2026)).scorers.Clausura).toEqual([{ name: 'Ángel Romero', goals: 1 }, { name: 'Zeballos', goals: 1 }]);
+  });
+});
+
 describe('getSeasonMatches', () => {
   it('finished matches of the season, newest first, friendlies included', async () => {
     const ms = await getSeasonMatches(2026);
@@ -85,8 +96,10 @@ describe('getNextAndLast', () => {
 
 describe('getSeasonLeagues', () => {
   it('leagues of the season without friendlies', async () => {
-    const ls = await getSeasonLeagues(2026);
-    expect(ls.map((l) => l.id).sort()).toEqual(['bac', 'gea', 'hc']);
-    expect(ls.find((l) => l.id === 'hc')!.urlName).toBe('liga-profesional');
+    expect(await getSeasonLeagues(2026)).toEqual([   // in the order Boca first played them, with our tournaments
+      { id: 'hc', urlName: 'liga-profesional', tournaments: ['Apertura', 'Clausura'] },
+      { id: 'bac', urlName: 'conmebol-libertadores', tournaments: ['Libertadores'] },
+      { id: 'gea', urlName: 'copa-argentina', tournaments: ['Copa Argentina'] },
+    ]);
   });
 });

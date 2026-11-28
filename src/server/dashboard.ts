@@ -1,7 +1,7 @@
 // The two read responses, split by how often they change: the dashboard a few times a day, live every tick.
-import { getKv, getLiveMatch } from './db/queries.js';
-import { getKpis, getLeaders, getNextAndLast, getSeason, getSeasonMatches, type Kpis, type Match } from './db/stats.js';
-import { parseGame, type MatchSnapshot, type SquadGroup, type StandingsTable } from './promiedos/parse.js';
+import { getKv } from './db/queries.js';
+import { getKpis, getLeaders, getLiveMatch, getNextAndLast, getSeason, getSeasonMatches, type Kpis, type Match } from './db/stats.js';
+import { parseGame, type Goal, type Starter, type SquadGroup, type StandingsTable } from './promiedos/parse.js';
 
 export interface Dashboard {
   generatedAt: string; season: number | null; next: Match | null; last: Match | null; tournaments: string[];
@@ -10,7 +10,11 @@ export interface Dashboard {
   standings: StandingsTable[]; matches: Match[]; squad: SquadGroup[];
 }
 
-export type Live = { live: false } | { live: true; generatedAt: string; match: MatchSnapshot };
+export type LiveMatch = Match & {
+  minute: string | null; statusText: string; goals: Goal[];
+  lineup: { formation: string | null; starters: Starter[] } | null;
+};
+export type Live = { live: false } | { live: true; generatedAt: string; match: LiveMatch };
 
 /** Everything at once; the front filters by tournament. Empty database or missing snapshots → empty sections, never an error. */
 export async function buildDashboard(now: Date): Promise<Dashboard> {
@@ -22,14 +26,19 @@ export async function buildDashboard(now: Date): Promise<Dashboard> {
     generatedAt: now.toISOString(), season, next, last,
     tournaments: Object.keys(kpis).filter((t) => t !== 'Todos'),   // already in the order they started
     kpis, scorers, assists,
-    standings: (await getKv<StandingsTable[]>('snapshot:standings')) ?? [],
+    standings: Object.values((await getKv<Record<string, StandingsTable[]>>('snapshot:standings')) ?? {}).flat(),   // kept per league
     matches: season === null ? [] : await getSeasonMatches(season),
     squad: (await getKv<SquadGroup[]>('snapshot:squad')) ?? [],
   };
 }
 
-/** The live match as parseGame sees it: teams with colors, score, minute, status text, goals, lineups. */
+/** The live match in the dashboard's Match shape, plus what parseGame reads live: minute, status text, goals, lineup. */
 export async function buildLive(now: Date): Promise<Live> {
-  const m = await getLiveMatch(now);
-  return m ? { live: true, generatedAt: now.toISOString(), match: parseGame(m.raw) } : { live: false };
+  const live = await getLiveMatch(now);
+  if (!live) return { live: false };
+  const { minute, statusText, goals, lineup } = parseGame(live.raw);
+  return {
+    live: true, generatedAt: now.toISOString(),
+    match: { ...live.match, minute, statusText, goals, lineup: lineup && { formation: lineup.formation, starters: lineup.starters } },
+  };
 }

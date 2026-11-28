@@ -1,4 +1,4 @@
-import { getStoredMatch, setKv, upsertMatch } from './db/queries.js';
+import { getKv, getStoredMatch, setKv, upsertMatch } from './db/queries.js';
 import { getSeason, getSeasonLeagues } from './db/stats.js';
 import { fetchNextData, gamePath, leaguePath, TEAM_PATH } from './promiedos/fetch.js';
 import { parseGame, parseSquad, parseStandings, parseTeamPage, type MatchSnapshot, type StandingsTable } from './promiedos/parse.js';
@@ -33,16 +33,35 @@ export async function generalSync(now: Date): Promise<string[]> {
   return ids;
 }
 
-/** Squad + standings of this season's tournaments → kv, for the dashboard. Throws on the first failure. */
+/**
+ * Squad + standings of this season's tournaments → kv, for the dashboard. Standings are kept per league and
+ * labelled with our tournament names; a league whose page fails keeps its previous tables, and the error
+ * is thrown after the write so the tick still reports it.
+ */
+// ponytail: in January promiedos' league page may already show the new season while `season` (last official
+// match) is still the old one, so tables and KPIs can disagree for a few weeks. Check it next January.
 export async function syncSnapshots(): Promise<{ squadGroups: number; tables: number }> {
   const squad = parseSquad((await fetchNextData(TEAM_PATH)).data);
   await setKv('snapshot:squad', squad);
 
   const season = await getSeason();
-  const tables: StandingsTable[] = [];
+  const previous = (await getKv<Record<string, StandingsTable[]>>('snapshot:standings')) ?? {};
+  const standings: Record<string, StandingsTable[]> = {};
+  const failed: string[] = [];
   for (const l of season === null ? [] : await getSeasonLeagues(season)) {   // in series
-    tables.push(...parseStandings((await fetchNextData(leaguePath(l.urlName, l.id))).data));
+    try {
+      standings[l.id] = parseStandings((await fetchNextData(leaguePath(l.urlName, l.id))).data)
+        .map((t) => ({ ...t, tournament: ourTournament(t.tournament, l.tournaments) }));
+    } catch (err) {
+      failed.push(`${l.urlName}: ${err instanceof Error ? err.message : String(err)}`);
+      if (previous[l.id]) standings[l.id] = previous[l.id];
+    }
   }
-  await setKv('snapshot:standings', tables);   // one write at the end: never half a set
-  return { squadGroups: squad.length, tables: tables.length };
+  await setKv('snapshot:standings', standings);   // one write at the end: never half a set
+  if (failed.length > 0) throw new Error(`standings: ${failed.join('; ')}`);
+  return { squadGroups: squad.length, tables: Object.values(standings).flat().length };
 }
+
+/** The dashboard filter a table belongs to: a one-tournament league's, a zone's own name, else 'Todos' (annual tables). */
+const ourTournament = (promiedosName: string, ours: string[]): string =>
+  ours.length === 1 ? ours[0] : ours.includes(promiedosName) ? promiedosName : 'Todos';

@@ -26,10 +26,13 @@ it('answers an empty database with empty sections', async () => {
 it('puts the pieces together', async () => {
   await insertMatch(db, fixtures.a1);
   await setKv('snapshot:squad', [{ name: 'Arqueros', players: [] }]);
+  const table = (name: string) => ({ tournament: 'Todos', name, columns: [], rows: [] });
+  await setKv('snapshot:standings', { hc: [table('Tabla Anual')], bac: [table('Grupo D')] });   // kept per league
   const d = await buildDashboard(new Date('2026-11-27T00:00Z'));
   expect(d.season).toBe(2026);
   expect(d.tournaments).toEqual(['Apertura']);
   expect(d.squad).toEqual([{ name: 'Arqueros', players: [] }]);
+  expect(d.standings).toEqual([table('Tabla Anual'), table('Grupo D')]);
 });
 
 // game-live.json is Reus–Barakaldo (status enum 2): lent to Boca by swapping the home team's id.
@@ -41,7 +44,13 @@ it('live is false without a live match, and the parsed game with one', async () 
   expect(await buildLive(new Date(kickoff + HOUR))).toEqual({ live: false });
   await upsertMatch(parseGame(liveRaw), liveRaw, new Date());
   const l = await buildLive(new Date(kickoff + HOUR));
-  expect(l.live && l.match.minute).toBeTruthy();
+  if (!l.live) throw new Error('expected a live match');
+  // The dashboard's Match shape plus the live fields: one shape for the front's match card.
+  expect(l.match).toMatchObject({ venue: 'home', status: 'live', rival: { name: parseGame(liveRaw).away.name } });
+  expect(l.match.minute).toBeTruthy();
+  expect(l.match.lineup).toEqual(expect.objectContaining({ starters: expect.any(Array) }));
+  expect(l.match).not.toHaveProperty('ourSide');
+  expect(l.match).not.toHaveProperty('home');
 });
 
 it('a match still marked live 4 hours after kickoff is not live (the tick stopped asking)', async () => {

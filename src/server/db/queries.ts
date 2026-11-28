@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, lt } from 'drizzle-orm';
+import { and, asc, eq, gte, lt } from 'drizzle-orm';
 import type { MatchSnapshot, MatchStatus } from '../promiedos/parse.js';
 import { db } from './client.js';
 import { kv, matches, notifications, subscribers } from './schema.js';
@@ -39,17 +39,6 @@ export async function getNextMatch(now: Date): Promise<StoredMatch | null> {
   const [m] = await db.select(storedCols).from(matches)
     .where(and(eq(matches.status, 'scheduled'), gte(matches.startsAt, now)))
     .orderBy(asc(matches.startsAt)).limit(1);
-  return m ?? null;
-}
-
-/**
- * The match being played now; if promiedos ever left two as live, the latest kickoff.
- * Only within 4 h of kickoff, the window where the tick keeps asking: after that a 'live' row is stale.
- */
-export async function getLiveMatch(now: Date): Promise<StoredMatch | null> {
-  const [m] = await db.select(storedCols).from(matches)
-    .where(and(eq(matches.status, 'live'), gt(matches.startsAt, new Date(now.getTime() - 4 * 3_600_000))))
-    .orderBy(desc(matches.startsAt)).limit(1);
   return m ?? null;
 }
 

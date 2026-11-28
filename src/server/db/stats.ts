@@ -46,9 +46,8 @@ const seasonMatches = (season: number) => withMatches(sql`extract(year from star
 
 /** The Argentine year of the last finished official match: in January, last season until Boca plays. */
 export async function getSeason(): Promise<number | null> {
-  const [r] = await rows<{ y: number | null }>(sql`
-    select max(extract(year from starts_at at time zone ${AR}))::int as y
-    from matches where status = 'finished' and competition <> 'Partido Amistoso'`);
+  const [r] = await rows<{ y: number | null }>(sql`${withMatches(sql`status = 'finished'`)}
+    select max(extract(year from starts_at at time zone ${AR}))::int as y from m where tournament <> 'Amistoso'`);
   return r?.y ?? null;
 }
 
@@ -128,12 +127,28 @@ export async function getNextAndLast(now: Date): Promise<{ next: Match | null; l
   return { next: next ? toMatch(next) : null, last: last ? toMatch(last) : null };
 }
 
-/** The promiedos leagues Boca plays this season (friendlies out): where the standings come from. */
-export async function getSeasonLeagues(season: number): Promise<{ id: string; urlName: string }[]> {
-  const r = await rows<{ id: string; url_name: string }>(sql`${seasonMatches(season)}
-    select distinct raw->'league'->>'id' as id, raw->'league'->>'url_name' as url_name
-    from m where tournament <> 'Amistoso'`);
-  return r.map(({ id, url_name }) => ({ id, urlName: url_name }));
+/**
+ * The match being played now, as a Match plus its raw game (for the live fields); if promiedos ever left two
+ * as live, the latest kickoff. Only within 4 h of kickoff, the window where the tick keeps asking.
+ */
+export async function getLiveMatch(now: Date): Promise<{ match: Match; raw: unknown } | null> {
+  const since = new Date(now.getTime() - 4 * 3_600_000).toISOString();
+  const [r] = await rows<MatchRow & { raw: unknown }>(sql`${withMatches(sql`status = 'live' and starts_at > ${since}::timestamptz`)}
+    select ${matchCols}, raw from m order by starts_at desc limit 1`);
+  return r ? { match: toMatch(r), raw: r.raw } : null;
+}
+
+/**
+ * The promiedos leagues Boca plays this season (friendlies out), where the standings come from, in the order
+ * Boca first played them, each with our tournaments in it (the Liga holds Apertura and Clausura).
+ */
+export async function getSeasonLeagues(season: number): Promise<{ id: string; urlName: string; tournaments: string[] }[]> {
+  const r = await rows<{ id: string; url_name: string; tournaments: string[] }>(sql`${seasonMatches(season)}
+    select raw->'league'->>'id' as id, raw->'league'->>'url_name' as url_name, array_agg(distinct tournament) as tournaments
+    from m where tournament <> 'Amistoso'
+    group by 1, 2
+    order by min(starts_at)`);
+  return r.map(({ id, url_name, tournaments }) => ({ id, urlName: url_name, tournaments }));
 }
 
 /**
@@ -157,9 +172,11 @@ const leaders = async (season: number, who: 'scorer' | 'assist') => {
     select coalesce(tournament, 'Todos') as tournament, ${sql.raw(who)} as name, count(*)::int as n
     from goals where ${sql.raw(who)} is not null
     group by rollup(tournament), ${sql.raw(who)}
-    order by grouping(tournament) desc, tournament, n desc, name`);
+    order by grouping(tournament) desc, tournament`);
   const out: Record<string, { name: string; n: number }[]> = {};
   for (const { tournament, name, n } of r) (out[tournament] ??= []).push({ name, n });
+  // Ties sorted here, not in SQL: the database's collation decides where 'Á' goes, and it differs between Postgres builds.
+  for (const list of Object.values(out)) list.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'es'));
   return out;
 };
 
