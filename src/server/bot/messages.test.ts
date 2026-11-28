@@ -37,6 +37,10 @@ describe('match messages', () => {
       '               Giménez</pre>',
     );
   });
+  it('lineup escapes the formation in the header (it comes from promiedos and goes out as HTML)', () => {
+    const first = lineupMessage({ ...m, lineup: { ...m.lineup!, formation: '4-4<2' } }).split('\n')[0];
+    expect(first).toBe('📋 Formación confirmada (4-4&lt;2)');
+  });
   it('lineup without formation falls back to a list', () => {
     const lines = lineupMessage({ ...m, lineup: { ...m.lineup!, formation: null } }).split('\n');
     expect(lines).toHaveLength(12);

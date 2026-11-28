@@ -31,7 +31,7 @@ const escapeHtml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g,
 export function lineupMessage(m: MatchSnapshot): string {
   const formation = m.lineup?.formation ?? null;
   const starters = m.lineup?.starters ?? [];
-  const header = `📋 Formación confirmada${formation ? ` (${formation})` : ''}`;
+  const header = `📋 Formación confirmada${formation ? ` (${escapeHtml(formation)})` : ''}`;
   const sizes = [1, ...(formation?.split('-').map(Number) ?? [])];
   if (sizes.reduce((a, b) => a + b, 0) !== starters.length) {   // no formation or it doesn't add up: plain list
     return [header, ...starters.map((p) => escapeHtml(`${p.number} ${p.shortName}`))].join('\n');
