@@ -1,4 +1,5 @@
 import express from 'express';
+import { buildDashboard, buildLive } from './dashboard.js';
 import { env } from './env.js';
 import { safeEqual } from './secure.js';
 import { runTick } from './tick.js';
@@ -9,6 +10,18 @@ app.use(express.json());
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
+});
+
+// The dashboard's reads. Vercel's CDN keeps each response (s-maxage), so visitors don't reach the
+// function or the database. The header goes after the await: an error (Express 5 → 500) is never cached.
+app.get('/api/dashboard', async (_req, res) => {
+  const body = await buildDashboard(new Date());
+  res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600').json(body);
+});
+
+app.get('/api/live', async (_req, res) => {
+  const body = await buildLive(new Date());
+  res.set('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=15').json(body);
 });
 
 // Telegram sends the secret we gave setWebhook in this header; anyone else gets 401.

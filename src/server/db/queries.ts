@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt } from 'drizzle-orm';
 import type { MatchSnapshot, MatchStatus } from '../promiedos/parse.js';
 import { db } from './client.js';
 import { kv, matches, notifications, subscribers } from './schema.js';
@@ -39,6 +39,13 @@ export async function getNextMatch(now: Date): Promise<StoredMatch | null> {
   const [m] = await db.select(storedCols).from(matches)
     .where(and(eq(matches.status, 'scheduled'), gte(matches.startsAt, now)))
     .orderBy(asc(matches.startsAt)).limit(1);
+  return m ?? null;
+}
+
+/** The match being played now; if promiedos ever left two as live, the latest kickoff. */
+export async function getLiveMatch(): Promise<StoredMatch | null> {
+  const [m] = await db.select(storedCols).from(matches)
+    .where(eq(matches.status, 'live')).orderBy(desc(matches.startsAt)).limit(1);
   return m ?? null;
 }
 
