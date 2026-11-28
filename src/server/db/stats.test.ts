@@ -22,6 +22,8 @@ describe('getSeason', () => {
   it('counts 31/12 22:00 AR as that year', async () => {
     await insertMatch(db, { id: 'd31', competition: 'Liga Profesional Argentina', round: 'Clausura, Fecha 17', startsAt: '2027-01-01T01:00Z', status: 'finished', home: 1, away: 0 });
     expect(await getSeason()).toBe(2026);
+    expect((await getKpis(2026)).Clausura.played).toBe(2);   // and it counts in 2026, not in UTC's 2027
+    expect((await getSeasonMatches(2026)).map((m) => m.id)).toContain('d31');
   });
   it('is null without official matches', async () => {
     await db.delete(matches);
@@ -40,7 +42,9 @@ describe('getKpis', () => {
   it('streak keeps only the last 5, oldest first', async () => {
     for (let i = 1; i <= 5; i++)
       await insertMatch(db, { id: `w${i}`, competition: 'Liga Profesional Argentina', round: `Clausura, Fecha ${i}`, startsAt: `2026-08-0${i}T20:00Z`, status: 'finished', home: 1, away: 0 });
-    expect((await getKpis(2026)).Clausura.streak).toEqual(['G', 'G', 'G', 'G', 'P']);
+    const k = await getKpis(2026);
+    expect(k.Clausura.streak).toEqual(['G', 'G', 'G', 'G', 'P']);
+    expect(k.Todos.streak).toEqual(['G', 'G', 'G', 'G', 'P']);   // Todos numbers across tournaments, not per tournament
   });
 });
 

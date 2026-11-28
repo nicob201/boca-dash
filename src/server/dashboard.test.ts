@@ -16,7 +16,11 @@ beforeEach(async () => {
 
 it('answers an empty database with empty sections', async () => {
   const d = await buildDashboard(new Date('2026-11-27T00:00Z'));
-  expect(d).toMatchObject({ season: null, next: null, last: null, tournaments: [], kpis: {}, scorers: {}, assists: {}, standings: [], matches: [], squad: [] });
+  // toEqual on the whole object: toMatchObject({ kpis: {} }) would accept any kpis.
+  expect(d).toEqual({
+    generatedAt: '2026-11-27T00:00:00.000Z', season: null, next: null, last: null, tournaments: [],
+    kpis: {}, scorers: {}, assists: {}, standings: [], matches: [], squad: [],
+  });
 });
 
 it('puts the pieces together', async () => {
@@ -28,11 +32,19 @@ it('puts the pieces together', async () => {
   expect(d.squad).toEqual([{ name: 'Arqueros', players: [] }]);
 });
 
+// game-live.json is Reus–Barakaldo (status enum 2): lent to Boca by swapping the home team's id.
+const liveRaw = { ...live, teams: [{ ...live.teams[0], id: 'igg' }, live.teams[1]] };
+const kickoff = parseGame(liveRaw).startsAt.getTime();
+const HOUR = 3_600_000;
+
 it('live is false without a live match, and the parsed game with one', async () => {
-  expect(await buildLive(new Date())).toEqual({ live: false });
-  // game-live.json is Reus–Barakaldo (status enum 2): lent to Boca by swapping the home team's id.
-  const raw = { ...live, teams: [{ ...live.teams[0], id: 'igg' }, live.teams[1]] };
-  await upsertMatch(parseGame(raw), raw, new Date());
-  const l = await buildLive(new Date());
+  expect(await buildLive(new Date(kickoff + HOUR))).toEqual({ live: false });
+  await upsertMatch(parseGame(liveRaw), liveRaw, new Date());
+  const l = await buildLive(new Date(kickoff + HOUR));
   expect(l.live && l.match.minute).toBeTruthy();
+});
+
+it('a match still marked live 4 hours after kickoff is not live (the tick stopped asking)', async () => {
+  await upsertMatch(parseGame(liveRaw), liveRaw, new Date());
+  expect(await buildLive(new Date(kickoff + 4 * HOUR + 60_000))).toEqual({ live: false });
 });

@@ -30,6 +30,6 @@ export async function buildDashboard(now: Date): Promise<Dashboard> {
 
 /** The live match as parseGame sees it: teams with colors, score, minute, status text, goals, lineups. */
 export async function buildLive(now: Date): Promise<Live> {
-  const m = await getLiveMatch();
+  const m = await getLiveMatch(now);
   return m ? { live: true, generatedAt: now.toISOString(), match: parseGame(m.raw) } : { live: false };
 }
