@@ -14,12 +14,18 @@ app.get('/api/health', (_req, res) => {
 
 // The dashboard's reads. Vercel's CDN keeps each response (s-maxage), so visitors don't reach the
 // function or the database. The header goes after the await: an error (Express 5 → 500) is never cached.
-app.get('/api/dashboard', async (_req, res) => {
+// The CDN keys its copies by full URL, so a query string would be a fresh MISS: redirect it to the one URL.
+const canonical: express.RequestHandler = (req, res, next) => {
+  if (Object.keys(req.query).length > 0) res.redirect(301, req.path);
+  else next();
+};
+
+app.get('/api/dashboard', canonical, async (_req, res) => {
   const body = await buildDashboard(new Date());
   res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600').json(body);
 });
 
-app.get('/api/live', async (_req, res) => {
+app.get('/api/live', canonical, async (_req, res) => {
   const body = await buildLive(new Date());
   res.set('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=15').json(body);
 });
