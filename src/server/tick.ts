@@ -1,7 +1,7 @@
 import { decideNotifications } from './bot/decide.js';
 import { claimNotification, getKv, getMatchesStartingBetween, getSentKeys, setKv, type StoredMatch } from './db/queries.js';
 import { parseGame, type MatchSnapshot } from './promiedos/parse.js';
-import { generalSync, syncMatch } from './sync.js';
+import { generalSync, syncMatch, syncSnapshots } from './sync.js';
 import { broadcast, sendMessage } from './telegram.js';
 
 export type TickReport = { polled: string[]; sent: string[]; synced: string[]; errors: string[] };
@@ -61,6 +61,11 @@ export async function runTick(now = new Date()): Promise<TickReport> {
     if (!last || now.getTime() - Date.parse(last) >= 6 * HOUR || (await getKv<boolean>('sync:due')) === true) {
       report.synced = await generalSync(now);
       await setKv('sync:due', false);
+    } else if (((await getKv<string>('sync:lastSnapshots')) ?? '') < last) {   // ISO strings sort like dates
+      // One tick after each general sync, so the two never share the 30 s budget.
+      // Marked before running: a failure waits for the next general sync instead of hitting promiedos every minute.
+      await setKv('sync:lastSnapshots', now.toISOString());
+      await syncSnapshots();
     }
   } catch (err) {
     await fail('tick', err);

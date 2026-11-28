@@ -1,6 +1,7 @@
 import { getStoredMatch, setKv, upsertMatch } from './db/queries.js';
-import { fetchNextData, gamePath, TEAM_PATH } from './promiedos/fetch.js';
-import { parseGame, parseTeamPage, type MatchSnapshot } from './promiedos/parse.js';
+import { getSeason, getSeasonLeagues } from './db/stats.js';
+import { fetchNextData, gamePath, leaguePath, TEAM_PATH } from './promiedos/fetch.js';
+import { parseGame, parseSquad, parseStandings, parseTeamPage, type MatchSnapshot, type StandingsTable } from './promiedos/parse.js';
 
 const MAX_PER_RUN = 8;
 
@@ -30,4 +31,18 @@ export async function generalSync(now: Date): Promise<string[]> {
   }
   await setKv('sync:lastGeneral', now.toISOString());
   return ids;
+}
+
+/** Squad + standings of this season's tournaments → kv, for the dashboard. Throws on the first failure. */
+export async function syncSnapshots(): Promise<{ squadGroups: number; tables: number }> {
+  const squad = parseSquad((await fetchNextData(TEAM_PATH)).data);
+  await setKv('snapshot:squad', squad);
+
+  const season = await getSeason();
+  const tables: StandingsTable[] = [];
+  for (const l of season === null ? [] : await getSeasonLeagues(season)) {   // in series
+    tables.push(...parseStandings((await fetchNextData(leaguePath(l.urlName, l.id))).data));
+  }
+  await setKv('snapshot:standings', tables);   // one write at the end: never half a set
+  return { squadGroups: squad.length, tables: tables.length };
 }

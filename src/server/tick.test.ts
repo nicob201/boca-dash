@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
-import { getMatchesStartingBetween } from './db/queries.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getKv, getMatchesStartingBetween, setKv } from './db/queries.js';
+import { syncSnapshots } from './sync.js';
 import { broadcast } from './telegram.js';
 import { runTick, shouldPoll } from './tick.js';
 
@@ -12,7 +13,11 @@ vi.mock('./db/queries.js', () => ({
   setKv: vi.fn(),
 }));
 vi.mock('./telegram.js', () => ({ broadcast: vi.fn(), sendMessage: vi.fn(async () => 'ok') }));
-vi.mock('./sync.js', () => ({ generalSync: vi.fn(async () => []), syncMatch: vi.fn() }));
+vi.mock('./sync.js', () => ({
+  generalSync: vi.fn(async () => []),
+  syncMatch: vi.fn(),
+  syncSnapshots: vi.fn(async () => ({ squadGroups: 0, tables: 0 })),
+}));
 vi.mock('./promiedos/parse.js', () => ({ parseGame: vi.fn(() => ({})) }));
 vi.mock('./bot/decide.js', () => ({ decideNotifications: vi.fn(() => [{ key: 'kickoff', text: '¡Arrancó!' }]) }));
 
@@ -30,6 +35,33 @@ describe('runTick', () => {
     const report = await runTick();
     expect(report.sent).toEqual(['m1:kickoff']);
     expect(report.errors).toEqual([expect.stringContaining('3 of 3 sends failed')]);
+  });
+});
+
+const iso = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+const kv = (map: Record<string, unknown>) => vi.mocked(getKv).mockImplementation(async (k) => (map[k] ?? null) as never);
+
+describe('snapshots', () => {
+  beforeEach(() => vi.clearAllMocks());
+  // mockImplementation survives clearAllMocks, and the tests above rely on the default getKv.
+  afterEach(() => vi.mocked(getKv).mockImplementation(async () => new Date().toISOString() as never));
+
+  it('run the tick after a general sync, marked before running', async () => {
+    kv({ 'sync:lastGeneral': iso(-2), 'sync:due': false, 'sync:lastSnapshots': iso(-400) });
+    vi.mocked(getMatchesStartingBetween).mockResolvedValueOnce([]);
+    await runTick();
+    expect(syncSnapshots).toHaveBeenCalledOnce();
+    expect(vi.mocked(setKv).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(syncSnapshots).mock.invocationCallOrder[0]);
+    expect(setKv).toHaveBeenCalledWith('sync:lastSnapshots', expect.any(String));
+  });
+  it('not in the same tick as the general sync, and not again until the next one', async () => {
+    kv({ 'sync:lastGeneral': iso(-400), 'sync:due': false, 'sync:lastSnapshots': iso(-500) });   // general due
+    vi.mocked(getMatchesStartingBetween).mockResolvedValueOnce([]);
+    await runTick();
+    kv({ 'sync:lastGeneral': iso(-2), 'sync:due': false, 'sync:lastSnapshots': iso(-1) });
+    vi.mocked(getMatchesStartingBetween).mockResolvedValueOnce([]);
+    await runTick();
+    expect(syncSnapshots).not.toHaveBeenCalled();
   });
 });
 
