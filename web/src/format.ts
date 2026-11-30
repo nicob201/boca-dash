@@ -31,3 +31,6 @@ export function teams(m: Pick<Match, 'venue' | 'rival'>): [TeamView, TeamView] {
   const rival: TeamView = { boca: false, ...m.rival };
   return m.venue === 'home' ? [boca, rival] : [rival, boca];
 }
+
+export const byTournament = <T extends { tournament: string }>(list: T[], selected: string): T[] =>
+  selected === 'Todos' ? list : list.filter((x) => x.tournament === selected);

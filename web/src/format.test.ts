@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { countdown, formatDay, formatTime, shortCode, teams } from './format.js';
+import { byTournament, countdown, formatDay, formatTime, shortCode, teams } from './format.js';
 
 it('formats in Argentine time, also across the UTC day change', () => {
   expect(formatDay('2026-12-02T23:00:00.000Z')).toBe('miércoles 2/12');
@@ -24,4 +24,10 @@ it('puts the home team first', () => {
   const rival = { name: 'Platense', shortName: 'Platense', color: '#FFFFFF', textColor: '#000000' };
   expect(teams({ venue: 'home', rival }).map((t) => t.name)).toEqual(['Boca Juniors', 'Platense']);
   expect(teams({ venue: 'away', rival }).map((t) => t.name)).toEqual(['Platense', 'Boca Juniors']);
+});
+
+it('filters by tournament; "Todos" keeps everything, friendlies included', () => {
+  const list = [{ tournament: 'Apertura' }, { tournament: 'Amistoso' }];
+  expect(byTournament(list, 'Todos')).toEqual(list);
+  expect(byTournament(list, 'Apertura')).toEqual([{ tournament: 'Apertura' }]);
 });

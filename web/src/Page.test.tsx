@@ -84,3 +84,39 @@ it('live: false keeps the normal hero', () => {
   const html = renderToStaticMarkup(<Page dashboard={{ ...empty, next }} live={{ live: false }} now={new Date('2026-11-30T00:00:00.000Z')} />);
   expect(html).toContain('Próximo partido');
 });
+
+const season: Dashboard = {
+  ...empty, season: 2026, tournaments: ['Apertura'],
+  kpis: { Todos: { played: 58, won: 30, drawn: 15, lost: 13, goalsFor: 80, goalsAgainst: 45, cleanSheets: 24, streak: ['G', 'E', 'P'] } },
+  standings: [{
+    tournament: 'Todos', name: 'Promedios', columns: [{ key: 'Points', title: 'Pts' }, { key: 'GamesWon', title: '24' }],
+    rows: [{ pos: 1, team: { id: 'igg', name: 'Boca Juniors', shortName: 'Boca Jrs.', color: '#003399', textColor: '#FFCC00' }, values: { Points: '190' } }],
+  }],
+  matches: [{ ...next, id: 'h', venue: 'away', status: 'finished', score: { home: 0, away: 3 }, result: 'G' }],
+  squad: [{ name: 'Dirección', players: [{ name: 'Persona DT', number: null, age: 50, height: null }] }],
+};
+
+it('season sections: KPIs, standings by column title, empty leaders, history and squad', () => {
+  const html = render(season);
+  for (const t of ['Temporada 2026', 'Vallas invictas', '>58<', 'Posiciones', '>24<', '>—<', 'Todavía no hay datos en este torneo', 'Historial', '0 - 3', 'Dirección técnica', 'Persona DT', '50 años']) {
+    expect(html).toContain(t);
+  }
+  expect(html).not.toContain('GamesWon');
+  expect(html).not.toContain('null');
+});
+
+it('header links only point to sections that are there', () => {
+  const html = render(season);
+  for (const id of ['temporada', 'posiciones', 'historial', 'plantel']) {
+    expect(html).toContain(`href="#${id}"`);
+    expect(html).toContain(`id="${id}"`);
+  }
+  expect(render(empty)).not.toContain('href="#');
+});
+
+it('lists the top 5 scorers of the selected tournament', () => {
+  const scorers = { Todos: Array.from({ length: 6 }, (_, i) => ({ name: `Goleador ${i + 1}`, goals: 10 - i })) };
+  const html = render({ ...season, scorers });
+  expect(html).toContain('Goleador 5');
+  expect(html).not.toContain('Goleador 6');
+});

@@ -1,6 +1,6 @@
 const BOT_URL = 'https://t.me/BocaDashBot';
 
-export function Header() {
+export function Header({ links }: { links: { id: string; label: string }[] }) {
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-card-low">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -11,6 +11,9 @@ export function Header() {
             <p className="text-[10px] tracking-wide text-muted uppercase">Estadísticas xeneizes · no oficial</p>
           </div>
         </div>
+        <nav aria-label="Secciones" className="hidden gap-6 text-sm lg:flex">
+          {links.map((l) => <a key={l.id} href={`#${l.id}`} className="text-ink-soft hover:text-gold">{l.label}</a>)}
+        </nav>
         <a
           href={BOT_URL} target="_blank" rel="noopener noreferrer"
           aria-label="Recibí los avisos en Telegram"
