@@ -1,0 +1,51 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, it } from 'vitest';
+import type { Dashboard, LastMatch } from '../../src/server/dashboard.js';
+import type { Match } from '../../src/server/db/stats.js';
+import { Page } from './Page.js';
+
+const empty: Dashboard = {
+  generatedAt: '2026-12-30T00:00:00.000Z', season: null, next: null, last: null, tournaments: [],
+  kpis: {}, scorers: {}, assists: {}, standings: [], matches: [], squad: [],
+};
+
+const next: Match = {
+  id: 'n', startsAt: '2026-12-02T23:00:00.000Z', competition: 'Copa Argentina', tournament: 'Copa Argentina', round: 'Final',
+  venue: 'home', rival: { name: 'Platense', shortName: 'Platense', color: '#FFFFFF', textColor: '#000000' },
+  status: 'scheduled', score: null, penalties: null, result: null,
+};
+
+const render = (dashboard: Dashboard, now = '2026-12-30T00:00:00.000Z') =>
+  renderToStaticMarkup(<Page dashboard={dashboard} live={null} now={new Date(now)} />);
+
+it('renders an empty dashboard: header and footer, no empty sections', () => {
+  const html = render(empty);
+  expect(html).toContain('No es un sitio oficial');
+  expect(html).toContain('https://t.me/BocaDashBot');
+  for (const t of ['Próximo partido', 'Último resultado', 'Posiciones', 'Goleadores', 'Plantel']) expect(html).not.toContain(t);
+});
+
+it('counts down to the next match', () => {
+  const html = render({ ...empty, next }, '2026-11-30T20:18:00.000Z');
+  for (const t of ['Próximo partido', 'miércoles 2/12', '20:00', 'Platense', 'Copa Argentina · Final']) expect(html).toContain(t);
+  expect(html).toMatch(/02<[^]*Días[^]*02<[^]*Horas[^]*42<[^]*Minutos/);
+});
+
+it('says "Por comenzar" once kickoff passed without a live match', () => {
+  const html = render({ ...empty, next }, '2026-12-02T23:01:00.000Z');
+  expect(html).toContain('Por comenzar');
+});
+
+it('last result: score, goals, only the listed stats in our order, and only the info that came', () => {
+  const last: LastMatch = {
+    ...next, id: 'l', status: 'finished', score: { home: 1, away: 0 }, result: 'G',
+    goals: [{ side: 'home', minute: "97'", player: 'Enner Valencia' }],
+    stats: [{ name: 'Faltas', home: '16', away: '10' }, { name: 'Ataques', home: '159', away: '96' }, { name: 'Posesión', home: '69%', away: '31%' }],
+    info: { stadium: 'La Bombonera', referee: null, tv: null },
+  };
+  const html = render({ ...empty, last });
+  for (const t of ['Último resultado', '1 - 0', 'Victoria', 'Enner Valencia', 'La Bombonera']) expect(html).toContain(t);
+  expect(html).not.toContain('Ataques');
+  expect(html).not.toContain('Árbitro');
+  expect(html.indexOf('Posesión')).toBeLessThan(html.indexOf('Faltas'));
+});

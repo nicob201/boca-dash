@@ -88,3 +88,7 @@ The bot is live in production. Next up: a public stats dashboard (React + Vite +
 ## Credits
 
 Data from [promiedos.com.ar](https://www.promiedos.com.ar), fetched politely: an identifiable User-Agent, serial requests and only around match time (about 150 requests per match).
+
+## Crest
+
+`web/public/boca.svg` comes from Wikimedia Commons ([Escudo del Club Atlético Boca Juniors 2012](https://commons.wikimedia.org/wiki/File:Escudo_del_Club_Atl%C3%A9tico_Boca_Juniors_2012.svg), listed there as public domain). The crest belongs to Club Atlético Boca Juniors; this is an unofficial fan project.
