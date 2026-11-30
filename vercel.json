@@ -1,6 +1,6 @@
 {
   "regions": ["gru1"],
-  "buildCommand": "npm run typecheck",
-  "outputDirectory": "public",
+  "buildCommand": "npm run typecheck && npm run build",
+  "outputDirectory": "dist/web",
   "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }]
 }

@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/* Tokens from the Stitch export (aprender/stitch/*.html), only the ones we use. */
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-condensed: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+
+  --color-page: #0a0e17;
+  --color-card: #1b2029;
+  --color-card-low: #171c25;
+  --color-card-high: #31353f;
+  --color-line: #434654;
+  --color-ink: #dfe2f0;
+  --color-ink-soft: #c3c6d6;
+  --color-muted: #8d90a0;
+  --color-gold: #ffd579;
+  --color-gold-strong: #f0b500;
+  --color-blue: #1e5bd8;
+  --color-blue-soft: #b3c5ff;
+  --color-win: #22c55e;
+  --color-draw: #94a3b8;
+  --color-loss: #ef4444;
+}
+
+body {
+  @apply bg-page font-sans text-ink antialiased;
+  color-scheme: dark;
+}
