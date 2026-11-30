@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export function Card({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+export function Card({ title, aside, children }: { title: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex flex-col rounded-xl border border-line bg-card-low p-4 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">

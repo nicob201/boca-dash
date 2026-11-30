@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import type { Dashboard, LastMatch } from '../../src/server/dashboard.js';
 import type { Match } from '../../src/server/db/stats.js';
+import { demoLive } from './demo.js';
 import { Page } from './Page.js';
 
 const empty: Dashboard = {
@@ -48,4 +49,38 @@ it('last result: score, goals, only the listed stats in our order, and only the 
   expect(html).not.toContain('Ataques');
   expect(html).not.toContain('Árbitro');
   expect(html.indexOf('Posesión')).toBeLessThan(html.indexOf('Faltas'));
+});
+
+if (!demoLive.live) throw new Error('the demo must be a live match');
+const { match } = demoLive;
+const renderLive = (over: Partial<typeof match> = {}) => renderToStaticMarkup(
+  <Page dashboard={{ ...empty, next, last: null }} live={{ live: true, generatedAt: '2026-01-01T20:00:00.000Z', match: { ...match, ...over } }} now={new Date('2026-01-01T20:00:00.000Z')} />,
+);
+
+it('a live match replaces the next match and the last result', () => {
+  const html = renderLive();
+  for (const t of ['EN VIVO', '67&#x27;', '0 - 2', 'Delantero 2', 'Formación', '4-4-2']) expect(html).toContain(t);
+  expect(html).not.toContain('Próximo partido');
+  expect(html).not.toContain('Último resultado');
+});
+
+it('away: the rival goes first in the scoreboard, like the score', () => {
+  const board = renderLive().split('EN VIVO')[1];
+  expect(board.indexOf('Equipo de Ejemplo')).toBeLessThan(board.indexOf('Boca Juniors'));
+});
+
+it('without a minute it shows the status text (half time)', () => {
+  expect(renderLive({ minute: null, statusText: 'Entretiempo' })).toContain('Entretiempo');
+});
+
+it('no lineup, no pitch card; a formation that does not add up gives a plain list', () => {
+  expect(renderLive({ lineup: null })).not.toContain('Formación');
+  const html = renderLive({ lineup: { ...match.lineup!, formation: '4-4-3' } });
+  expect(html).toContain('Formación');
+  expect(html).toContain('data-lineup="list"');
+});
+
+it('live: false keeps the normal hero', () => {
+  const html = renderToStaticMarkup(<Page dashboard={{ ...empty, next }} live={{ live: false }} now={new Date('2026-11-30T00:00:00.000Z')} />);
+  expect(html).toContain('Próximo partido');
 });

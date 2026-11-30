@@ -3,6 +3,17 @@ import type { Dashboard, Live } from '../../src/server/dashboard.js';
 import { usePolling } from './data.js';
 import { Page } from './Page.js';
 
+/** Dev only, `?demo=live`: a sample live match. `import.meta.env.DEV` is false in the build, so it's dropped. */
+const useDemoLive = (): Live | null => {
+  const [demo, setDemo] = useState<Live | null>(null);
+  useEffect(() => {
+    if (import.meta.env.DEV && new URLSearchParams(location.search).get('demo') === 'live') {
+      void import('./demo.js').then((m) => setDemo(m.demoLive));
+    }
+  }, []);
+  return demo;
+};
+
 const useNow = (everyMs: number): Date => {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -16,8 +27,9 @@ export function App() {
   const dashboard = usePolling<Dashboard>('/api/dashboard', 300_000);
   const live = usePolling<Live>('/api/live', 30_000);   // if it fails, the rest of the page still works
   const now = useNow(30_000);
+  const demo = useDemoLive();
 
-  if (dashboard.data) return <Page dashboard={dashboard.data} live={live.data} now={now} />;
+  if (dashboard.data) return <Page dashboard={dashboard.data} live={demo ?? live.data} now={now} />;
 
   if (dashboard.error) {
     return (
