@@ -29,7 +29,7 @@ export function Standings({ tables }: { tables: StandingsTable[] }) {
                   {/* Solid background on the sticky cell: the scrolled columns pass under it. */}
                   <th scope="row" className={`sticky left-0 px-3 py-2 text-left font-normal ${boca ? 'border-l-4 border-gold bg-card-high font-bold' : 'bg-card-low'}`}>
                     <span className="flex items-center gap-2">
-                      <span className="w-5 text-right text-muted">{pos}</span>
+                      <span className={`w-5 text-right ${boca ? 'text-ink-soft' : 'text-muted'}`}>{pos}</span>
                       <TeamBadge size="sm" team={boca ? { boca: true, name: 'Boca Juniors' } : { boca: false, ...team }} />
                       <span className="max-w-36 truncate sm:max-w-none">{team.shortName}</span>
                     </span>

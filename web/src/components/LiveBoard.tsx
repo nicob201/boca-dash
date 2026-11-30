@@ -4,7 +4,7 @@ import { Card } from './Card.js';
 import { MatchExtras } from './MatchExtras.js';
 import { Matchup } from './Matchup.js';
 
-export function LiveBoard({ match }: { match: LiveMatch }) {
+export function LiveBoard({ match, stale }: { match: LiveMatch; stale: boolean }) {
   const { score, penalties } = match;
   return (
     <Card
@@ -19,6 +19,11 @@ export function LiveBoard({ match }: { match: LiveMatch }) {
       }
       aside={[match.competition, match.round].filter(Boolean).join(' · ')}
     >
+      {stale && (
+        <p role="status" className="mb-4 rounded-lg border border-gold/50 bg-gold/10 p-2 text-center text-sm text-gold">
+          No pudimos actualizar, reintentando. El marcador puede estar atrasado.
+        </p>
+      )}
       <Matchup teams={teams(match)}>
         <span className="font-condensed text-6xl font-extrabold whitespace-nowrap text-gold">
           {score ? `${score.home} - ${score.away}` : '–'}

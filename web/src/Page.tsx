@@ -15,7 +15,9 @@ import { Squad } from './components/Squad.js';
 import { Standings } from './components/Standings.js';
 
 /** The whole page from its data: no fetching here, so tests can render any state. */
-export function Page({ dashboard, live, now }: { dashboard: Dashboard; live: Live | null; now: Date }) {
+interface Props { dashboard: Dashboard; live: Live | null; liveStale?: boolean; now: Date }
+
+export function Page({ dashboard, live, liveStale = false, now }: Props) {
   const playing = live?.live ? live.match : null;
   const { season, standings, matches, squad } = dashboard;
   const options = ['Todos', ...dashboard.tournaments];
@@ -38,7 +40,7 @@ export function Page({ dashboard, live, now }: { dashboard: Dashboard; live: Liv
         <div className="grid items-start gap-6 lg:grid-cols-2">
           {playing ? (
             <>
-              <LiveBoard match={playing} />
+              <LiveBoard match={playing} stale={liveStale} />
               {playing.lineup && <Pitch {...playing.lineup} />}
             </>
           ) : (

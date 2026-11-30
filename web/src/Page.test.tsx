@@ -120,3 +120,10 @@ it('lists the top 5 scorers of the selected tournament', () => {
   expect(html).toContain('Goleador 5');
   expect(html).not.toContain('Goleador 6');
 });
+
+it('says so when the live score could not be refreshed, only then', () => {
+  const at = new Date('2026-01-01T20:00:00.000Z');
+  const html = renderToStaticMarkup(<Page dashboard={empty} live={demoLive} liveStale now={at} />);
+  expect(html).toContain('No pudimos actualizar');
+  expect(renderLive()).not.toContain('No pudimos actualizar');
+});

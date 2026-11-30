@@ -19,7 +19,7 @@ export function Kpis({ kpis }: { kpis: Numbers }) {
       ))}
       <div className={tile}>
         <dt className="text-xs text-muted">Racha (últimos 5)</dt>
-        <dd className="mt-2 flex flex-wrap gap-1">
+        <dd className="mt-2 flex flex-wrap gap-0.5 sm:gap-1">
           {kpis.streak.map((result, i) => <ResultChip key={i} result={result} />)}
         </dd>
       </div>

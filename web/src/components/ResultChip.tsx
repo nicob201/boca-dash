@@ -10,7 +10,7 @@ const RESULTS = {
 export function ResultChip({ result, long = false }: { result: Result; long?: boolean }) {
   const { label, css } = RESULTS[result];
   return (
-    <span title={label} className={`inline-block min-w-6 rounded border px-2 py-0.5 text-center text-xs font-bold ${css}`}>
+    <span title={label} className={`inline-block min-w-5 rounded border ${long ? 'px-2' : 'px-1'} py-0.5 text-center text-xs font-bold ${css}`}>
       {long ? `${result} · ${label}` : result}
     </span>
   );

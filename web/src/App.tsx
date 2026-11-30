@@ -29,7 +29,7 @@ export function App() {
   const now = useNow(30_000);
   const demo = useDemoLive();
 
-  if (dashboard.data) return <Page dashboard={dashboard.data} live={demo ?? live.data} now={now} />;
+  if (dashboard.data) return <Page dashboard={dashboard.data} live={demo ?? live.data} liveStale={!demo && live.error} now={now} />;
 
   if (dashboard.error) {
     return (
