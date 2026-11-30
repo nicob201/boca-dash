@@ -5,7 +5,7 @@ import extraTime from './__fixtures__/game-extra-time.json' with { type: 'json' 
 import live from './__fixtures__/game-live.json' with { type: 'json' };
 import team from './__fixtures__/team.json' with { type: 'json' };
 import league from './__fixtures__/league.json' with { type: 'json' };
-import { parseGame, parseSquad, parseStandings, parseTeamPage } from './parse.js';
+import { parseExtras, parseGame, parseSquad, parseStandings, parseTeamPage } from './parse.js';
 
 describe('parseGame', () => {
   it('finished match: Central Córdoba 1-2 Boca', () => {
@@ -111,5 +111,27 @@ describe('parseStandings', () => {
   });
   it('throws when the shape changed', () => {
     expect(() => parseStandings({ league: { name: 'X' }, tables_groups: [{ name: 'A', tables: [{}] }] })).toThrow();
+  });
+});
+
+describe('parseExtras', () => {
+  const empty = { stats: [], info: { stadium: null, referee: null, tv: null } };
+
+  it('reads stats as [home, away] and the match info', () => {
+    const x = parseExtras(finished);
+    expect(x.stats).toContainEqual({ name: 'Posesión', home: '35%', away: '65%' });
+    expect(x.info).toEqual({ stadium: 'Estadio Alfredo Terrera', referee: 'Nazareno Arasa', tv: 'TNT Sports Premium, HBO MAX (Suscripción Pack fútbol)' });
+  });
+
+  it('gives empty extras when the fields are missing or changed shape, never throws', () => {
+    expect(parseExtras({})).toEqual(empty);
+    expect(parseExtras(null)).toEqual(empty);
+    expect(parseExtras({ statistics: 'x', game_info: [{ nombre: 'Estadio' }] })).toEqual(empty);
+  });
+
+  it('a broken statistics field does not drop the info, nor break parseGame', () => {
+    const raw = { ...finished, statistics: 42 };
+    expect(parseExtras(raw).info.referee).toBe('Nazareno Arasa');
+    expect(() => parseGame(raw)).not.toThrow();
   });
 });

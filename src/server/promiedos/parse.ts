@@ -9,6 +9,8 @@ export interface Goal { side: Side; minute: string; player: string }
 export interface Starter { number: number; name: string; shortName: string; position: string }
 export interface Lineup { confirmed: boolean; formation: string | null; starters: Starter[] }
 export interface Score { home: number; away: number }
+export interface MatchStat { name: string; home: string; away: string }
+export interface MatchInfo { stadium: string | null; referee: string | null; tv: string | null }
 export interface MatchSnapshot {
   id: string; slug: string; competition: string; round: string | null; startsAt: Date;
   home: Team; away: Team; ourSide: Side;   // ourSide: where the followed team plays
@@ -99,6 +101,22 @@ export function parseGame(game: unknown, teamId: string = BOCA_ID): MatchSnapsho
     status: toStatus(g.status.enum), statusText: g.status.name, minute: g.game_time_to_display || null,
     score: toScore(g.scores), penalties: toScore(g.penalties),
     lineup, goals,
+  };
+}
+
+// Extras only the web shows. Apart from GameSchema on purpose: the tick parses with that one,
+// and a change in these must never cost a notification.
+const Statistics = z.object({ statistics: z.array(z.object({ name: z.string(), values: z.tuple([z.string(), z.string()]) })) });
+const GameInfo = z.object({ game_info: z.array(z.object({ name: z.string(), value: z.string() })) });
+
+/** `game` = pageProps.initialData.game. Never throws: what's missing or changed comes back empty. */
+export function parseExtras(game: unknown): { stats: MatchStat[]; info: MatchInfo } {
+  const s = Statistics.safeParse(game);
+  const i = GameInfo.safeParse(game);
+  const info = (name: string) => i.data?.game_info.find((x) => x.name === name)?.value || null;
+  return {
+    stats: s.data?.statistics.map(({ name, values: [home, away] }) => ({ name, home, away })) ?? [],
+    info: { stadium: info('Estadio'), referee: info('Árbitro'), tv: info('Arg TV') },
   };
 }
 

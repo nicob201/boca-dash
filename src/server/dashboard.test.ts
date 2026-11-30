@@ -4,6 +4,7 @@ import { db } from './db/client.js';
 import { setKv, upsertMatch } from './db/queries.js';
 import { kv, matches } from './db/schema.js';
 import { fixtures, insertMatch } from './db/test-db.js';
+import finished from './promiedos/__fixtures__/game-finished.json' with { type: 'json' };
 import live from './promiedos/__fixtures__/game-live.json' with { type: 'json' };
 import { parseGame } from './promiedos/parse.js';
 
@@ -35,6 +36,21 @@ it('puts the pieces together', async () => {
   expect(d.standings).toEqual([table('Tabla Anual'), table('Grupo D')]);
 });
 
+it('last carries goals, stats and info from its raw', async () => {
+  const raw = { ...finished, teams: [finished.teams[0], { ...finished.teams[1], id: 'igg' }] };
+  await upsertMatch(parseGame(raw), raw, new Date());
+  const { last } = await buildDashboard(new Date('2026-11-27T00:00Z'));
+  expect(last?.goals).toHaveLength(3);
+  expect(last?.stats).toContainEqual({ name: 'Posesión', home: '35%', away: '65%' });
+  expect(last?.info.referee).toBe('Nazareno Arasa');
+});
+
+it('a last match whose raw cannot be parsed still answers, with empty extras', async () => {
+  await insertMatch(db, fixtures.a1);   // minimal raw
+  const { last } = await buildDashboard(new Date('2026-11-27T00:00Z'));
+  expect(last).toMatchObject({ goals: [], stats: [], info: { stadium: null, referee: null, tv: null } });
+});
+
 // game-live.json is Reus–Barakaldo (status enum 2): lent to Boca by swapping the home team's id.
 const liveRaw = { ...live, teams: [{ ...live.teams[0], id: 'igg' }, live.teams[1]] };
 const kickoff = parseGame(liveRaw).startsAt.getTime();
@@ -48,6 +64,8 @@ it('live is false without a live match, and the parsed game with one', async () 
   // The dashboard's Match shape plus the live fields: one shape for the front's match card.
   expect(l.match).toMatchObject({ venue: 'home', status: 'live', rival: { name: parseGame(liveRaw).away.name } });
   expect(l.match.minute).toBeTruthy();
+  expect(l.match.stats).toContainEqual({ name: 'Posesión', home: '41%', away: '59%' });
+  expect(l.match.info.referee).toBe('Jorge Tárraga');
   expect(l.match.lineup).toEqual(expect.objectContaining({ starters: expect.any(Array) }));
   expect(l.match).not.toHaveProperty('ourSide');
   expect(l.match).not.toHaveProperty('home');

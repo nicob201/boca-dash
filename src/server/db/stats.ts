@@ -119,12 +119,12 @@ export async function getSeasonMatches(season: number): Promise<Match[]> {
 }
 
 /** Any season: the closest scheduled match and the latest finished one (friendlies included). */
-export async function getNextAndLast(now: Date): Promise<{ next: Match | null; last: Match | null }> {
+export async function getNextAndLast(now: Date): Promise<{ next: Match | null; last: Match | null; lastRaw: unknown }> {
   const [next] = await rows<MatchRow>(sql`${withMatches(sql`status = 'scheduled' and starts_at >= ${now.toISOString()}::timestamptz`)}
     select ${matchCols} from m order by starts_at limit 1`);
-  const [last] = await rows<MatchRow>(sql`${withMatches(sql`status = 'finished'`)}
-    select ${matchCols} from m order by starts_at desc limit 1`);
-  return { next: next ? toMatch(next) : null, last: last ? toMatch(last) : null };
+  const [last] = await rows<MatchRow & { raw: unknown }>(sql`${withMatches(sql`status = 'finished'`)}
+    select ${matchCols}, raw from m order by starts_at desc limit 1`);
+  return { next: next ? toMatch(next) : null, last: last ? toMatch(last) : null, lastRaw: last?.raw ?? null };
 }
 
 /**
