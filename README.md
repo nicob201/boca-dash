@@ -1,6 +1,6 @@
 # Boca Dash
 
-A Telegram bot that follows every Boca Juniors match and messages you as it happens: matchday, lineup, kickoff, each goal and the final score.
+A Telegram bot that follows every Boca Juniors match and messages you as it happens (matchday, lineup, kickoff, each goal and the final score), plus a public stats dashboard with a live match view.
 
 **Try it:** [t.me/BocaDashBot](https://t.me/BocaDashBot), send `/start` (and `/stop` to leave).
 
@@ -18,6 +18,14 @@ A Telegram bot that follows every Boca Juniors match and messages you as it happ
 | Full time | Final score, plus penalties if there were any |
 
 Messages are in Spanish (rioplatense) and times are in Argentina time.
+
+## The web dashboard
+
+React + Vite + Tailwind, with the interface in Spanish: next match with a countdown, last result, season KPIs by tournament, scorers and assists, standings, match history and squad. During a match, a live view replaces the top of the page: score, minute, goals, stats and Boca's lineup on a pitch.
+
+- **Two endpoints, split by how often the data changes.** `/api/dashboard` is cached 5 minutes on Vercel's CDN and `/api/live` 15 seconds, so function runs depend on the cache lifetime much more than on the number of visitors.
+- **The browser polls** (live every 30 s, dashboard every 5 min) and pauses while the tab is hidden. If a refresh fails, the old data stays; the live view says it may be behind.
+- **One contract.** The front imports only types from the server, so an incompatible API change fails the typecheck.
 
 ## Architecture
 
@@ -47,7 +55,9 @@ The **tick** is the only thing that talks to promiedos. It stores what it finds 
 
 ```
 api/index.ts            Vercel entry point (exports the Express app)
-src/server/app.ts       Routes: health, Telegram webhook, cron tick
+src/server/app.ts       Routes: health, read API, Telegram webhook, cron tick
+src/server/dashboard.ts The two read responses
+web/                    The dashboard (React SPA)
 src/server/tick.ts      The per-minute job
 src/server/bot/         decide (pure) and message texts
 src/server/promiedos/   Fetch + zod parsing, with real JSON fixtures for tests
@@ -65,8 +75,16 @@ npm install
 cp .env.example .env    # fill it in; each variable is explained there
 npm run db:migrate      # create the tables
 npm run seed            # optional: load the 2026 season
-npm run dev             # http://localhost:3000
-npm test                # 43 tests (vitest)
+npm run dev             # API on http://localhost:3000
+npm run dev:web         # web on http://localhost:5173 (second terminal; proxies /api to the API)
+npm test                # vitest
+npm run typecheck       # server and web
+```
+
+The web only reads, but the API uses whatever database `.env` points to. In development, `http://localhost:5173/?demo=live` shows the live view with sample data.
+
+```bash
+npm run build           # static site in dist/web
 ```
 
 Run one tick by hand:
@@ -83,7 +101,7 @@ npm run follow -- <slug> <id>   # from a promiedos URL: /game/<slug>/<id>
 
 ## Status
 
-The bot is live in production. Next up: a public stats dashboard (React + Vite + Tailwind) with standings, season KPIs computed in SQL, scorers, squad and a live match view.
+The bot and the read API are live in production. The web dashboard is ready to deploy.
 
 ## Credits
 
