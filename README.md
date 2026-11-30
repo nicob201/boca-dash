@@ -101,7 +101,7 @@ npm run follow -- <slug> <id>   # from a promiedos URL: /game/<slug>/<id>
 
 ## Status
 
-The bot and the read API are live in production. The web dashboard is ready to deploy.
+The bot and the web dashboard are live in production: [boca-dash.vercel.app](https://boca-dash.vercel.app).
 
 ## Credits
 
